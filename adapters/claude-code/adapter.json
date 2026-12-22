@@ -1,0 +1,9 @@
+{
+  "events": {
+    "PreToolUse": {"command": "oc-log hook --event pre", "failure_exit_code": 2},
+    "PostToolUse": {"command": "oc-log hook --event post"},
+    "PostToolUseFailure": {"command": "oc-log hook --event failure"}
+  },
+  "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|pwsh",
+  "note": "Run install --harness claude-code to generate absolute, machine-specific commands."
+}

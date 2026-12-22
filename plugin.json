@@ -1,0 +1,30 @@
+{
+  "name": "openclaw-change-log",
+  "version": "1.3.3",
+  "description": "Harness-neutral, two-phase OpenClaw change logging with independent archive, operator attribution, tamper-evident hash chain, idempotent amend, partial-tail repair, stats audit commands and pinned-location hooks.",
+  "runtime": {
+    "python": ">=3.9",
+    "dependencies": []
+  },
+  "schema_version": 2,
+  "entrypoints": {
+    "skill": "SKILL.md",
+    "cli": "scripts/oc_log.py",
+    "mcp_stdio": "scripts/mcp_server.py",
+    "hook_adapter": "scripts/oc_log.py hook"
+  },
+  "install": {
+    "claude_code": "python scripts/oc_log.py install --harness claude-code --print",
+    "mcp": "python scripts/oc_log.py install --harness mcp --print",
+    "generic": "python scripts/oc_log.py install --harness generic --print"
+  },
+  "policy": {
+    "existing_archive": "separate",
+    "enforcement": "begin-before-write-and-commit-after-write",
+    "operator_precedence": [
+      "--operator",
+      "OPENCLAW_HARNESS_NAME",
+      "config.json:operator"
+    ]
+  }
+}

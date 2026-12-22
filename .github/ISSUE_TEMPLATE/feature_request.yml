@@ -1,0 +1,24 @@
+name: Feature request
+description: 建议新的审计能力、命令或适配器
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景 / 问题
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案
+    validations:
+      required: true
+  - type: checkboxes
+    id: compatibility
+    attributes:
+      label: 兼容性确认
+      options:
+        - label: 该方案不修改只追加台账的历史事件，不破坏哈希链校验与 schema 2 兼容
+          required: true

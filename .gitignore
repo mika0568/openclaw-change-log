@@ -1,0 +1,27 @@
+# Local/private configuration
+config.json
+OPENCLAW_CHANGELOG_CONFIG
+
+# Runtime archives and logs
+*.log
+*.lock
+.oc-log.lock
+harness-changelog/
+ledger.jsonl
+evidence/
+migrations/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
