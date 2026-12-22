@@ -23,7 +23,7 @@ import unicodedata
 import uuid
 import zipfile
 
-VERSION = "1.3.3"
+VERSION = "1.3.4"
 PLUGIN_ID = "openclaw-change-log"
 MARKER = ".openclaw-changelog.json"
 SCHEMA_VERSION = 2
@@ -83,15 +83,63 @@ def package_root():
     return Path(__file__).resolve().parent.parent
 
 
-def read_config():
+_ENV_PATTERN = re.compile(r"%([^%]+)%|\$\{([^}]+)\}|\$([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def expand_env_vars(text):
+    """跨平台展开 %VAR% / $VAR / ${VAR}；未设置的变量保持原样。"""
+    def replace(match):
+        name = match.group(1) or match.group(2) or match.group(3)
+        value = os.environ.get(name)
+        if value is not None:
+            return value
+        upper = name.upper()
+        if upper in ("TEMP", "TMP"):
+            return tempfile.gettempdir()
+        if upper == "USERPROFILE":
+            return str(Path.home())
+        return match.group(0)
+
+    return _ENV_PATTERN.sub(replace, text)
+
+
+def expand_path_value(value, base_dir=None):
+    """统一路径解析：支持 ~、%VAR%、$VAR、${VAR} 与相对 base_dir。"""
+    text = expand_env_vars(str(value)).strip()
+    if text.startswith("~"):
+        text = str(Path.home()) + text[1:]
+    path = Path(text)
+    if not path.is_absolute() and base_dir is not None:
+        path = Path(base_dir) / path
+    return path.expanduser().absolute()
+
+
+def decode_text_bytes(data):
+    """配置类小文件解码：兼容 UTF-8（含 BOM）与 UTF-16 LE/BE。"""
+    if data.startswith(b"\xff\xfe"):
+        return data[2:].decode("utf-16-le")
+    if data.startswith(b"\xfe\xff"):
+        return data[2:].decode("utf-16-be")
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    return data.decode("utf-8")
+
+
+def config_file_path():
     override = os.environ.get("OPENCLAW_CHANGELOG_CONFIG")
-    path = Path(override).expanduser() if override else package_root() / "config.json"
+    if override:
+        return expand_path_value(override, Path.cwd())
+    return package_root() / "config.json"
+
+
+def read_config():
+    path = config_file_path()
     if not path.exists():
         return {}
     try:
-        # 容忍 UTF-8 BOM：记事本或旧版 PowerShell 保存配置后会在文件头留 BOM，json.loads 会直接报错。
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError) as exc:
+        # 兼容 UTF-8 BOM 与 UTF-16（Windows 记事本 / PowerShell 常见保存格式）。
+        data = json.loads(decode_text_bytes(path.read_bytes()))
+    except (OSError, ValueError, UnicodeError) as exc:
         raise LogError(f"插件配置不可读：{exc}", "config_invalid")
     if not isinstance(data, dict):
         raise LogError("插件配置必须是 JSON 对象", "config_invalid")
@@ -356,7 +404,7 @@ def sniff_ledger(path, owned=False, required=None):
 
 
 def inspect_candidate(path):
-    path = Path(path).expanduser().absolute()
+    path = expand_path_value(path, Path.cwd())
     result = {"path": str(path), "kind": "none", "compatible": False, "owned": False, "records_sampled": 0, "score": 0}
     if not path.exists():
         result["available_new"] = not path.parent.exists() or path.parent.is_dir()
@@ -485,7 +533,7 @@ def unique_paths(paths):
     output = []
     seen = set()
     for path in paths:
-        path = Path(path).expanduser().absolute()
+        path = expand_path_value(path, Path.cwd())
         key = str(path).lower() if os.name == "nt" else str(path)
         if key not in seen:
             seen.add(key)
@@ -496,9 +544,12 @@ def unique_paths(paths):
 def openclaw_home():
     env_home = os.environ.get("OPENCLAW_HOME")
     if env_home:
-        return Path(env_home).expanduser().absolute()
+        return expand_path_value(env_home, Path.cwd())
     config = read_config()
-    return Path(config.get("openclaw_home") or (Path.home() / ".openclaw")).expanduser().absolute()
+    configured = config.get("openclaw_home")
+    if configured:
+        return expand_path_value(configured, config_file_path().parent)
+    return (Path.home() / ".openclaw").resolve()
 
 
 def default_independent_home():
@@ -517,17 +568,23 @@ def discover_location(explicit=None, deep=True, scan_roots=None, max_depth=10, t
     if max_depth < 0 or timeout <= 0:
         raise LogError("max-depth 必须非负，scan-timeout 必须大于零", "scan_argument")
     config = None
-    configured = explicit or os.environ.get("OPENCLAW_CHANGELOG_HOME")
-    if not configured:
+    configured_path = None
+    env_configured = os.environ.get("OPENCLAW_CHANGELOG_HOME")
+    if explicit:
+        configured_path = expand_path_value(explicit, Path.cwd())
+    else:
         config = read_config()
-        configured = config.get("log_home")
-    if configured:
-        candidate = inspect_candidate(Path(configured).expanduser())
+        if env_configured:
+            configured_path = expand_path_value(env_configured, Path.cwd())
+        elif config.get("log_home"):
+            configured_path = expand_path_value(config.get("log_home"), config_file_path().parent)
+    if configured_path is not None:
+        candidate = inspect_candidate(configured_path)
         if candidate["kind"] == "legacy":
             return {"status": "conflict", "reason": "独立日志策略拒绝复用旧台账；显式位置指向了 legacy ledger", "legacy": candidate, "suggested": str(default_independent_home())}
         if candidate["kind"] in ("invalid", "foreign-marker", "incomplete", "unsafe", "unrecognized"):
             return {"status": "conflict", "reason": "显式位置已存在但不是可安全复用的插件台账", "candidate": candidate}
-        return {"status": "selected", "location": str(Path(configured).expanduser().absolute()), "needs_init": not candidate["compatible"], "source": "user-specified", "candidate": candidate}
+        return {"status": "selected", "location": str(configured_path), "needs_init": not candidate["compatible"], "source": "user-specified", "candidate": candidate}
 
     home = openclaw_home()
     own_standard = unique_paths([Path.cwd() / ".openclaw" / "harness-changelog", default_independent_home()])
@@ -1333,27 +1390,41 @@ def format_operation_markdown(payload):
 
 def resolve_for_read(args):
     explicit = getattr(args, "location", None)
-    configured = explicit or os.environ.get("OPENCLAW_CHANGELOG_HOME")
-    if not configured:
-        configured = read_config().get("log_home")
-    if not configured:
+    configured_path = None
+    if explicit:
+        configured_path = expand_path_value(explicit, Path.cwd())
+    else:
+        env_home = os.environ.get("OPENCLAW_CHANGELOG_HOME")
+        if env_home:
+            configured_path = expand_path_value(env_home, Path.cwd())
+        else:
+            configured = read_config().get("log_home")
+            if configured:
+                configured_path = expand_path_value(configured, config_file_path().parent)
+    if configured_path is None:
         home = default_independent_home()
         if (home / MARKER).is_file():
-            configured = str(home)
-    if not configured:
+            configured_path = home
+    if configured_path is None:
         raise LogError("未找到已有台账；请用 --location 指定", "location_required")
-    return Path(configured).expanduser().absolute()
+    return configured_path
 
 
 def find_existing_archive():
     """只定位已存在的台账，不初始化、不扫描；安装时用来把 hook 固定到具体位置。"""
-    configured = os.environ.get("OPENCLAW_CHANGELOG_HOME") or read_config().get("log_home")
-    candidates = [Path(configured).expanduser()] if configured else []
+    candidates = []
+    env_home = os.environ.get("OPENCLAW_CHANGELOG_HOME")
+    if env_home:
+        candidates.append(expand_path_value(env_home, Path.cwd()))
+    else:
+        configured = read_config().get("log_home")
+        if configured:
+            candidates.append(expand_path_value(configured, config_file_path().parent))
     candidates.append(default_independent_home())
     for candidate in candidates:
         try:
             if (candidate / MARKER).is_file():
-                return candidate.absolute()
+                return candidate
         except OSError:
             continue
     return None
@@ -1796,8 +1867,8 @@ def hook_paths(tool_input):
         value = tool_input.get(key)
         if not isinstance(value, str) or not value.strip():
             continue
-        # harness 可能传 ~ 或 %USERPROFILE% 形式；不展开会让范围内的写入被判成范围外而漏记。
-        text = os.path.expandvars(value.strip())
+        # harness 可能传 ~、%USERPROFILE% 或 $HOME 形式；不展开会让范围内的写入被判成范围外而漏记。
+        text = expand_env_vars(value.strip())
         if text.startswith("~"):
             text = str(Path.home()) + text[1:]
         paths.append(text)
@@ -2067,6 +2138,10 @@ def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        for attr in ("location", "settings", "dest"):
+            value = getattr(args, attr, None)
+            if isinstance(value, str) and value.strip():
+                setattr(args, attr, str(expand_path_value(value, Path.cwd())))
         if args.command == "discover":
             if args.max_depth < 0 or args.scan_timeout <= 0:
                 raise LogError("max-depth 必须非负，scan-timeout 必须大于零", "scan_argument")

@@ -2,6 +2,13 @@
 
 本项目遵循语义化版本；台账 schema 版本见 `plugin.json` 的 `schema_version`。
 
+## [1.3.4] - 2026-12-22
+
+- 跨平台兼容：配置文件支持 UTF-16 LE/BE 与 UTF-8 BOM；`log_home`、`openclaw_home`、`OPENCLAW_CHANGELOG_HOME`、`OPENCLAW_HOME` 及 `--location` / `--settings` / `--dest` 支持 `~`、`$VAR`、`${VAR}`、`%VAR%` 与相对路径（配置内相对路径相对配置文件目录）。
+- hook 路径展开统一支持 `~`、`$VAR`、`${VAR}` 与 `%VAR%`（非 Windows 下 `%TEMP%` 回退系统临时目录）。
+- `bin/oc-log.ps1` 自动探测 `python` / `python3` / `py`，可用 `OC_LOG_PYTHON` 指定解释器。
+- CI 扩展为 Ubuntu / Windows / macOS × Python 3.9 / 3.12 矩阵；新增跨平台配置/路径回归测试。
+
 ## [1.3.3] - 2026-12-22
 
 - 开源整理：通用化安装说明与配置模板，移除本机固定路径与个人操作人。

@@ -24,15 +24,17 @@
 
 ## 安装
 
-前置条件：Python 3.9+，无需安装任何第三方包。
+前置条件：Python 3.9+，无需安装任何第三方包；Windows、macOS、Linux 通用。
 
-```powershell
+```bash
 git clone https://github.com/mika0568/openclaw-change-log.git
 cd openclaw-change-log
-Copy-Item config.example.json config.json
+cp config.example.json config.json
 # 编辑 config.json，把 operator 改成你的 harness / 操作人名称
-python scripts\oc_log.py --help
+python3 scripts/oc_log.py --help      # Windows 可用 python scripts\oc_log.py --help
 ```
+
+Windows 也可使用 `bin\oc-log.ps1`（自动探测 `python` / `python3` / `py`，或通过 `OC_LOG_PYTHON` 指定解释器）；POSIX 可直接运行 `bin/oc-log`。
 
 或通过插件目录使用：把仓库放在你的 harness 能加载 Skill 的位置，并让 `config.json` 对本机可读。`plugin.json` 声明了 Skill、CLI、MCP 与 hook 入口。
 
@@ -45,6 +47,13 @@ python scripts\oc_log.py --help
 | `openclaw_home` | OpenClaw 主目录；留空时读取 `OPENCLAW_HOME` 或 `~/.openclaw` |
 
 配置读取仓库根目录的 `config.json`；也可用环境变量 `OPENCLAW_CHANGELOG_CONFIG` 指向独立配置文件。`config.json` 已被 `.gitignore` 忽略，不要提交真实操作人或私人路径。
+
+兼容性细节：
+
+- 配置文件支持 UTF-8、UTF-8 BOM、UTF-16 LE/BE。
+- `log_home`、`openclaw_home` 与 `OPENCLAW_CHANGELOG_HOME`、`OPENCLAW_HOME`、`--location`、`--settings`、`--dest` 支持绝对路径、相对路径（配置内相对配置文件目录，命令行/环境变量相对当前目录）、`~`、`$VAR`、`${VAR}` 与 `%VAR%`。
+- hook 路径展开统一支持上述变量形式；未定义的环境变量保持原样（`%TEMP%` / `%TMP%` 在非 Windows 系统回退到系统临时目录）。
+- 台账 `ledger.jsonl` 仍严格要求 UTF-8，不因兼容性放宽哈希链校验。
 
 ## 快速开始
 

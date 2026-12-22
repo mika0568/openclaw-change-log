@@ -1712,5 +1712,57 @@ class Regression133Tests(BaseCase):
         self.assertEqual(ledger.read_bytes(), broken)
 
 
+class Compatibility134Tests(BaseCase):
+    def test_config_utf16_and_relative_env_paths(self):
+        cfg_dir = self.temp / "cfgdir"
+        cfg_dir.mkdir()
+        config = cfg_dir / "config.json"
+        payload = {
+            "operator": "CompatOp",
+            "log_home": "relative-logs",
+            "openclaw_home": "$OC_TEST_OPENCLAW",
+        }
+        config.write_bytes(json.dumps(payload, ensure_ascii=False).encode("utf-16"))
+        env = {
+            "OPENCLAW_CHANGELOG_CONFIG": str(config),
+            "OC_TEST_OPENCLAW": str(self.temp / "oc-home"),
+            "OPENCLAW_HOME": "",
+            "OPENCLAW_CHANGELOG_HOME": "",
+            "OPENCLAW_HARNESS_NAME": "",
+        }
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(oc.read_config()["operator"], "CompatOp")
+            self.assertEqual(oc.openclaw_home(), (self.temp / "oc-home").resolve())
+            args = argparse.Namespace(location=None)
+            self.assertEqual(oc.resolve_for_read(args), (cfg_dir / "relative-logs").resolve())
+            decision = oc.discover_location(deep=False)
+            self.assertEqual(decision["status"], "selected")
+            self.assertEqual(Path(decision["location"]), (cfg_dir / "relative-logs").resolve())
+            (cfg_dir / "relative-logs").mkdir(exist_ok=True)
+            (cfg_dir / "relative-logs" / ".openclaw-changelog.json").write_text("{}", encoding="utf-8")
+            self.assertEqual(oc.find_existing_archive(), (cfg_dir / "relative-logs").resolve())
+
+    def test_cli_location_expands_env_vars(self):
+        target = self.temp / "cli-expanded" / "harness-changelog"
+        with mock.patch.dict(os.environ, {"OC_TEST_CLI_LOG": str(target)}):
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), "init", "--location", "$OC_TEST_CLI_LOG",
+                 "--operator", "CompatOp", "--reason", "跨平台路径测试"],
+                capture_output=True, env=os.environ.copy(), timeout=SUBPROCESS_TIMEOUT,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue((target / ".openclaw-changelog.json").is_file())
+        self.assertTrue((target / "ledger.jsonl").is_file())
+
+    def test_hook_paths_expand_dollar_and_percent_vars(self):
+        with mock.patch.dict(os.environ, {"OC_TEST_PATH_DIR": str(self.temp)}):
+            paths = oc.hook_paths({"file_path": "$OC_TEST_PATH_DIR/a.txt", "path": "${OC_TEST_PATH_DIR}/b.txt"})
+        self.assertEqual([Path(p) for p in paths], [self.temp / "a.txt", self.temp / "b.txt"])
+        expanded = oc.hook_paths({"notebook_path": "%TEMP%/x.ipynb"})
+        self.assertTrue(expanded)
+        self.assertNotIn("%TEMP%", expanded[0])
+        self.assertEqual(oc.expand_path_value("~/oc-log-test"), Path.home() / "oc-log-test")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
