@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本；台账 schema 版本见 `plugin.json` 的 `schema_version`。
 
+## [未发布]
+
+- 修复测试在 Python 3.9 下使用 `Path.write_text(..., newline=...)` 导致的 `TypeError`，改用兼容 3.9+ 的文件写入方式。
+- CI：Ubuntu 26.04 runner 不提供 Python 3.9，将 Python 3.9 任务固定到 `ubuntu-24.04`，并保留 `ubuntu-latest` 的 Python 3.12 覆盖；补充 `workflow_dispatch` 手动触发。
+- CI：升级到 `actions/checkout@v5` 与 `actions/setup-python@v6`，消除 Node.js 20 弃用告警。
+
 ## [1.3.4] - 2026-12-22
 
 - 跨平台兼容：配置文件支持 UTF-16 LE/BE 与 UTF-8 BOM；`log_home`、`openclaw_home`、`OPENCLAW_CHANGELOG_HOME`、`OPENCLAW_HOME` 及 `--location` / `--settings` / `--dest` 支持 `~`、`$VAR`、`${VAR}`、`%VAR%` 与相对路径（配置内相对路径相对配置文件目录）。
