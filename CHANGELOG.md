@@ -5,9 +5,10 @@
 ## [未发布]
 
 - 修复测试在 Python 3.9 下使用 `Path.write_text(..., newline=...)` 导致的 `TypeError`，改用兼容 3.9+ 的文件写入方式。
+- 修复 Windows 非 UTF-8 代码页下测试用 `text=True` 解码 CLI 输出触发的 `UnicodeDecodeError`（子进程输出与输入统一显式按 UTF-8 处理）。
 - CI：Ubuntu 26.04 runner 不提供 Python 3.9，将 Python 3.9 任务固定到 `ubuntu-24.04`，并保留 `ubuntu-latest` 的 Python 3.12 覆盖；补充 `workflow_dispatch` 手动触发。
 - CI：升级到 `actions/checkout@v5` 与 `actions/setup-python@v6`，消除 Node.js 20 弃用告警。
-- 已在本地 Python 3.9.13 与 3.12.10 跑通 120 项测试。
+- 已在本地 Python 3.9.13 与 3.12.10 于 UTF-8 模式开启和关闭两种环境下跑通 120 项测试。
 
 ## [1.3.4] - 2026-12-22
 
