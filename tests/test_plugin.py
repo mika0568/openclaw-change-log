@@ -1736,15 +1736,15 @@ class Compatibility134Tests(BaseCase):
         }
         with mock.patch.dict(os.environ, env):
             self.assertEqual(oc.read_config()["operator"], "CompatOp")
-            self.assertEqual(oc.openclaw_home(), (self.temp / "oc-home").resolve())
+            self.assertEqual(oc.openclaw_home().resolve(), (self.temp / "oc-home").resolve())
             args = argparse.Namespace(location=None)
-            self.assertEqual(oc.resolve_for_read(args), (cfg_dir / "relative-logs").resolve())
+            self.assertEqual(oc.resolve_for_read(args).resolve(), (cfg_dir / "relative-logs").resolve())
             decision = oc.discover_location(deep=False)
             self.assertEqual(decision["status"], "selected")
-            self.assertEqual(Path(decision["location"]), (cfg_dir / "relative-logs").resolve())
+            self.assertEqual(Path(decision["location"]).resolve(), (cfg_dir / "relative-logs").resolve())
             (cfg_dir / "relative-logs").mkdir(exist_ok=True)
             (cfg_dir / "relative-logs" / ".openclaw-changelog.json").write_text("{}", encoding="utf-8")
-            self.assertEqual(oc.find_existing_archive(), (cfg_dir / "relative-logs").resolve())
+            self.assertEqual(oc.find_existing_archive().resolve(), (cfg_dir / "relative-logs").resolve())
 
     def test_cli_location_expands_env_vars(self):
         target = self.temp / "cli-expanded" / "harness-changelog"

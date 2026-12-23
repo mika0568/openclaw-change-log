@@ -1686,7 +1686,7 @@ def backup_archive(root, destination):
         else:
             dest = openclaw_home() / "backups"
             archive = dest / f"harness-changelog-{stamp}.zip"
-        archive = archive.absolute()
+        archive = archive.resolve()
         try:
             archive.relative_to(root)
         except ValueError:
