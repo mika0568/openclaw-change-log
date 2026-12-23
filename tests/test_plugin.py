@@ -337,7 +337,7 @@ class ConcurrencyAndRecoveryTests(BaseCase):
             command = [sys.executable, str(SCRIPT), "begin", "--location", str(self.log), "--no-deep",
                        "--operator", "ConcurrentHarness", "--op-id", f"parallel-{index}", "--title", f"并发 {index}",
                        "--detail", "并发锁测试", "--files", f"file-{index}", "--reason", "验证并发"]
-            return subprocess.run(command, env=env, capture_output=True, text=True, timeout=SUBPROCESS_TIMEOUT)
+            return subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=SUBPROCESS_TIMEOUT)
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
             results = list(pool.map(run, range(12)))
         failures = [(r.returncode, r.stdout, r.stderr) for r in results if r.returncode != 0]
@@ -432,15 +432,15 @@ class InstallerAndHookTests(BaseCase):
 
     def hook(self, event, payload, expected=0):
         command = [sys.executable, str(SCRIPT), "hook", "--event", event, "--no-deep", "--operator", "HookHarness"]
-        return subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, env=os.environ.copy(), timeout=SUBPROCESS_TIMEOUT)
+        return subprocess.run(command, input=json.dumps(payload), text=True, encoding="utf-8", errors="replace", capture_output=True, env=os.environ.copy(), timeout=SUBPROCESS_TIMEOUT)
 
     def test_cli_print_flag_is_real_and_does_not_write(self):
         target = self.temp / "must-not-exist.json"
         command = [sys.executable, str(SCRIPT), "install", "--harness", "mcp", "--print", "--settings", str(target)]
-        result = subprocess.run(command, capture_output=True, text=True, timeout=SUBPROCESS_TIMEOUT)
+        result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=SUBPROCESS_TIMEOUT)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(target.exists())
-        both = subprocess.run(command + ["--apply"], capture_output=True, text=True, timeout=SUBPROCESS_TIMEOUT)
+        both = subprocess.run(command + ["--apply"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=SUBPROCESS_TIMEOUT)
         self.assertNotEqual(both.returncode, 0)
         self.assertFalse(target.exists())
 
