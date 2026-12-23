@@ -10,6 +10,7 @@
 - CI：Ubuntu 26.04 runner 不提供 Python 3.9，将 Python 3.9 任务固定到 `ubuntu-24.04`，并保留 `ubuntu-latest` 的 Python 3.12 覆盖；补充 `workflow_dispatch` 手动触发。
 - CI：升级到 `actions/checkout@v5` 与 `actions/setup-python@v6`，消除 Node.js 20 弃用告警。
 - 已在本地 Python 3.9.13 与 3.12.10 于 UTF-8 模式开启和关闭两种环境下跑通 120 项测试。
+- CI：Windows 任务保持 runner 默认代码页与 8.3 短路径环境，用于持续覆盖上述兼容性修复。
 
 ## [1.3.4] - 2026-12-22
 
