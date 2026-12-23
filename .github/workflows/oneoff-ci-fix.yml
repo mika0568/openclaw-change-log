@@ -1,0 +1,76 @@
+name: oneoff-ci-fix
+
+on:
+  push:
+    paths:
+      - '.github/workflows/oneoff-ci-fix.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Patch scripts, tests and changelog
+        shell: python
+        run: |
+          from pathlib import Path
+
+          def replace_once(path, old, new):
+              p = Path(path)
+              s = p.read_text(encoding="utf-8")
+              assert s.count(old) == 1, (path, old[:80], s.count(old))
+              s = s.replace(old, new)
+              p.write_text(s, encoding="utf-8", newline="\n")
+
+          replace_once(
+              "scripts/oc_log.py",
+              "        archive = archive.absolute()",
+              "        archive = archive.resolve()",
+          )
+
+          replace_once(
+              "tests/test_plugin.py",
+              '''            self.assertEqual(oc.openclaw_home(), (self.temp / "oc-home").resolve())
+            args = argparse.Namespace(location=None)
+            self.assertEqual(oc.resolve_for_read(args), (cfg_dir / "relative-logs").resolve())
+            decision = oc.discover_location(deep=False)
+            self.assertEqual(decision["status"], "selected")
+            self.assertEqual(Path(decision["location"]), (cfg_dir / "relative-logs").resolve())
+            (cfg_dir / "relative-logs").mkdir(exist_ok=True)
+            (cfg_dir / "relative-logs" / ".openclaw-changelog.json").write_text("{}", encoding="utf-8")
+            self.assertEqual(oc.find_existing_archive(), (cfg_dir / "relative-logs").resolve())''',
+              '''            self.assertEqual(oc.openclaw_home().resolve(), (self.temp / "oc-home").resolve())
+            args = argparse.Namespace(location=None)
+            self.assertEqual(oc.resolve_for_read(args).resolve(), (cfg_dir / "relative-logs").resolve())
+            decision = oc.discover_location(deep=False)
+            self.assertEqual(decision["status"], "selected")
+            self.assertEqual(Path(decision["location"]).resolve(), (cfg_dir / "relative-logs").resolve())
+            (cfg_dir / "relative-logs").mkdir(exist_ok=True)
+            (cfg_dir / "relative-logs" / ".openclaw-changelog.json").write_text("{}", encoding="utf-8")
+            self.assertEqual(oc.find_existing_archive().resolve(), (cfg_dir / "relative-logs").resolve())''',
+          )
+
+          replace_once(
+              "CHANGELOG.md",
+              "- 修复 Windows 非 UTF-8 代码页下测试用 `text=True` 解码 CLI 输出触发的 `UnicodeDecodeError`（子进程输出与输入统一显式按 UTF-8 处理）。",
+              "- 修复 Windows 非 UTF-8 代码页下测试用 `text=True` 解码 CLI 输出触发的 `UnicodeDecodeError`（子进程输出与输入统一显式按 UTF-8 处理），并规范化 Windows 8.3 短路径下的测试路径比较。\n- 修复 Windows 8.3 短路径下 `backup` 的“目标位于台账内”校验因短/长路径不一致被绕过的问题，备份目标改为解析后的规范路径再比较。",
+          )
+      - name: Run test suite without UTF-8 mode
+        env:
+          PYTHONUTF8: '0'
+        run: python tests/test_plugin.py
+      - name: Commit patch and remove workflow
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scripts/oc_log.py tests/test_plugin.py CHANGELOG.md
+          git rm .github/workflows/oneoff-ci-fix.yml
+          git commit -m "fix: compare backup destinations by resolved Windows path"
+          git push origin HEAD:main
