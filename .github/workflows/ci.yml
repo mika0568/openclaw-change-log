@@ -29,9 +29,10 @@ jobs:
             python-version: '3.9'
           - os: windows-latest
             python-version: '3.12'
-          - os: macos-latest
+          # GitHub 托管 macOS arm64（macos-latest）容量紧张，固定到可用的 Intel runner。
+          - os: macos-15-intel
             python-version: '3.9'
-          - os: macos-latest
+          - os: macos-15-intel
             python-version: '3.12'
     steps:
       - uses: actions/checkout@v5
