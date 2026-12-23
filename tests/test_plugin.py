@@ -1326,14 +1326,18 @@ class Regression131Tests(BaseCase):
         self.init()
         self.begin("tail-op")
         ledger = self.log / "ledger.jsonl"
-        ledger.write_text(ledger.read_text(encoding="utf-8").rstrip("\n"), encoding="utf-8", newline="")
+        tail = ledger.read_text(encoding="utf-8").rstrip("\n")
+        with ledger.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(tail)
         listing = oc.list_operations(self.log)
         self.assertEqual(listing["matched"], 1)
         self.assertEqual(listing["operations"][0]["op_id"], "tail-op")
         self.assertEqual(oc.doctor_archive(self.log)["events"], 1)
         self.assertEqual(oc.stats_archive(self.log)["events"], 1)
         self.assertTrue(oc.verify_archive(self.log)["ok"])
-        ledger.write_text(ledger.read_text(encoding="utf-8") + "\n", encoding="utf-8", newline="")
+        tail = ledger.read_text(encoding="utf-8") + "\n"
+        with ledger.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(tail)
         with ledger.open("a", encoding="utf-8") as handle:
             handle.write('{"id":"OC-20990101-99"')
         self.assertEqual(oc.list_operations(self.log)["matched"], 1)
