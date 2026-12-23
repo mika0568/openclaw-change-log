@@ -1,0 +1,67 @@
+name: ci-diag
+
+on:
+  push:
+    paths:
+      - '.github/workflows/ci-diag.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  diag:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Run tests and emit failure annotations
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'diag-output.txt'
+          cmd /c "python tests/test_plugin.py > `"$out`" 2>&1"
+          $code = $LASTEXITCODE
+          $text = Get-Content -Raw -Encoding UTF8 $out
+          $lines = $text -split "`r?`n"
+          $headers = @()
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^(FAIL|ERROR):') { $headers += ,@($i, $lines[$i]) }
+          }
+          if ($headers.Count -eq 0) {
+            $summary = ($lines | Select-Object -Last 40) -join "`n"
+            if ($summary.Length -gt 12000) { $summary = $summary.Substring(0, 12000) }
+            $escaped = $summary.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+            Write-Host "::error title=Windows CI failure (no test header)::$escaped"
+          } else {
+            $k = 0
+            foreach ($h in $headers) {
+              if ($k -ge 8) { break }
+              $i = [int]$h[0]
+              $chunk = @($h[1])
+              $j = $i + 1
+              while ($j -lt $lines.Count -and $j -lt $i + 28) {
+                if ($j -gt $i + 1 -and $lines[$j] -match '^(FAIL|ERROR):') { break }
+                $chunk += $lines[$j]
+                $j++
+              }
+              $msg = ($chunk -join "`n")
+              if ($msg.Length -gt 5000) { $msg = $msg.Substring(0, 5000) }
+              $escaped = $msg.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+              Write-Host "::error title=Windows test failure $k::$escaped"
+              $k++
+            }
+            $tail = ($lines | Select-Object -Last 6) -join "`n"
+            $escapedTail = $tail.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+            Write-Host "::error title=Windows CI summary::$escapedTail"
+          }
+          exit $code
+      - name: Remove diagnostic workflow
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/ci-diag.yml
+          git commit -m "ci: remove temporary diagnostic workflow"
+          git push origin HEAD:main
